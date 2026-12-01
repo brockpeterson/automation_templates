@@ -1,0 +1,176 @@
+# Created by Brock Peterson
+formatVersion: 1
+inputs:
+  vm_display_name:
+    type: string
+    description: VM Display Name
+    title: VM Display Name
+  vm_dns_name:
+    type: string
+    description: VM DNS Name
+    title: VM DNS Name
+  vcpuCount:
+    type: integer
+    description: vCPUs
+    title: vCPUs being requested
+    default: 2
+    minimum: 2
+    maximum: 32
+    enum:
+      - 2
+      - 4
+      - 8
+      - 16
+      - 32
+  totalMemoryMB:
+    type: integer
+    description: Memory (MB)
+    title: Memory (MB) being requested
+    default: 4096
+    minimum: 4096
+    maximum: 32768
+    enum:
+      - 4096
+      - 8192
+      - 16384
+      - 32768
+  os:
+    type: string
+    description: OS
+    title: OS for VM
+    default: RHEL 7
+    enum:
+      - CentOS Linux 7
+      - CentOS Linux 8
+      - Debian Linux 12
+      - Oracle Linux 9
+      - RHEL 7
+      - Rocky Linux 9
+  ip:
+    type: string
+    description: IP of VM
+    title: IP of VM
+  customizationspec:
+    type: string
+    description: Customization Specification
+    title: Customization Specification
+    default: Linux Customization Specification
+  # ---------------- Disks ----------------
+  root_disk_gb:
+    type: integer
+    title: Root Disk Size (GB)
+    description: Boot disk (/). Must be at least the largest Linux template disk; it can only grow.
+    default: 50 # <-- set default + minimum to your LARGEST Linux template boot disk
+    minimum: 50
+    maximum: 500
+  extra_disks:
+    type: array
+    title: Additional Filesystems
+    description: Add one row per filesystem. Each mount point must be unique, e.g. /data, /app, /var/log/app
+    minItems: 0
+    maxItems: 10
+    items:
+      type: object
+      properties:
+        mountPoint:
+          type: string
+          title: Mount Point
+          default: /data
+          pattern: ^/[A-Za-z0-9._/-]+$
+        sizeGB:
+          type: integer
+          title: Size (GB)
+          default: 50
+          minimum: 1
+          maximum: 2048
+        fsType:
+          type: string
+          title: Filesystem
+          default: xfs
+          enum:
+            - xfs
+            - ext4
+  # ----------------------------------------
+  network:
+    type: string
+    description: Network
+    title: Network
+    default: VM Network
+    enum:
+      - VM Network
+      - vcf-ops-ds1-DVUplinks-30
+      - vcf-ops
+  owner:
+    type: string
+    description: VM Owner (use email address)
+    title: VM Owner (use email address)
+  description:
+    type: string
+    description: VM Description
+    title: VM Description
+  category:
+    type: string
+    description: VM Category
+    title: VM Category
+    default: TEST
+    enum:
+      - TEST
+      - DEVELOPMENT
+      - PRODUCTION
+  misc_notes:
+    type: string
+    description: Misc VM Notes
+    title: Misc VM Notes
+resources:
+  Cloud_Network_1:
+    type: Cloud.Network
+    metadata:
+      layoutPosition:
+        - 0
+        - 0
+    properties:
+      name: QSNetwork
+      networkType: existing
+      constraints:
+        - tag: ${input.network}
+# One VMDK per row in "Additional Filesystems" -> <vm>-disk1, -disk2, ...
+  Cloud_Volume_1:
+    type: Cloud.Volume
+    metadata:
+      layoutPosition:
+        - 1
+        - 0
+    allocatePerInstance: true
+    properties:
+      count: ${length(input.extra_disks)}
+      capacityGb: ${input.extra_disks[count.index].sizeGB}
+      name: ${input.vm_display_name + '-disk' + to_string(count.index + 1)}
+      provisioningType: thin
+  Cloud_vSphere_Machine_1:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 1
+        - 1
+    properties:
+      image: ${input.os}
+      cpuCount: ${input.vcpuCount}
+      totalMemoryMB: ${input.totalMemoryMB}
+      name: ${input.vm_display_name}
+      hostname: ${input.vm_dns_name}
+      misc_notes: ${input.misc_notes}
+      owner: ${input.owner}
+      description: ${input.description}
+      category: ${input.category}
+      customizationSpec: ${input.customizationspec}
+      # / - resize the boot disk
+      storage:
+        bootDiskCapacityInGB: ${input.root_disk_gb}
+      # Additional filesystems - attach the new volumes
+      attachedDisks: ${map_to_object(resource.Cloud_Volume_1[*].id, "source")}
+      # Passed to the vRO post-provision workflow (mount points + filesystem types)
+      extraDisks: ${input.extra_disks}
+      networks:
+        - network: ${resource.Cloud_Network_1.id}
+          assignment: static
+          address: ${input.ip}
