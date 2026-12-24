@@ -1,0 +1,125 @@
+formatVersion: 2
+inputs:
+  serverType:
+    type: string
+    description: Type of server to deploy (APP, DB, WEB)
+    title: Server Type
+    oneOf:
+      - title: Application Server
+        const: APP
+      - title: Database Server
+        const: DB
+      - title: Web Server
+        const: WEB
+    format: ''
+    default: APP
+  cpuCount:
+    type: integer
+    title: Number of vCPUs
+    description: Select the number of vCPUs required. More than 2 requires approval.
+    default: 2
+  memory:
+    type: integer
+    title: Memory (MB)
+    description: Amount of Memory (MB)
+    default: 4096
+  adIntegration:
+    type: boolean
+    description: Join active directory domain?
+    title: Join AD?
+  instances:
+    type: integer
+    description: Number of VMs to create
+    default: 1
+    title: Number of VMs
+  customizationSpec:
+    type: string
+    default: windows-mdgvlabs
+    title: Customization Spec
+    description: Customization Specification (sets Administrator password)
+  securityGroup:
+    type: string
+    title: NSX Security Group
+    oneOf:
+      - title: DG-APP-prod-crm-app
+        const: DG-APP-prod-crm-app
+      - title: DG-APP-prod-crm-db
+        const: DG-APP-prod-crm-db
+      - title: DG-APP-prod-crm-web
+        const: DG-APP-prod-crm-web
+    default: DG-APP-prod-crm-web
+outputs:
+  __deploymentOverview:
+    value: |
+      **BUILD SPECS**  
+      Deployment Name: ${env.deploymentName}  
+      VCFA Project: ${env.projectName}  
+      vCenter: ${join(resource.Windows-Server[*].account, ", ")}  
+      NSX Security Group: ${input.securityGroup}  
+      Server Type: ${input.serverType}  
+      Number of VMs: ${input.instances}  
+      Requested by: ${env.requestedBy}  
+      Customization Specification: ${input.customizationSpec}
+
+      **VMs**  
+      Name(s): ${env.deploymentName}   
+      IP address(es): ${join(resource.Windows-Server[*].address, ", ")}   
+      vCPUs: ${input.cpuCount}  
+      Memory (MB): ${input.memory}   
+      Joined to AD: ${input.adIntegration == true ? 'Yes' : 'No'}  
+
+      **HOW TO CONNECT**   
+      RDP to IP/FQDN above and sign in as "Administrator" (password set by Customization Specification).  
+
+      **MISC**  
+      If you'd like additional Blueprints: https://github.com/brockpeterson/automation_templates
+resources:
+  Network_1:
+    type: Cloud.NSX.Network
+    metadata:
+      layoutPosition:
+        - 0
+        - 0
+    properties:
+      networkType: existing
+      constraints:
+        - tag: networkProfile:VMVendingMachine
+  SelectedSG:
+    type: Cloud.SecurityGroup
+    metadata:
+      layoutPosition:
+        - 2
+        - 1
+    properties:
+      securityGroupType: existing
+      constraints:
+        - tag: ${input.securityGroup}
+  Windows-Server:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 1
+        - 0
+    properties:
+      folderName: VM Vending Machine
+      activeDirectory:
+        relativeDN: OU=Windows,OU=VM Vending Machine
+      customizationSpec: ${input.customizationSpec}
+      ignoreActiveDirectory: ${input.adIntegration == true ? false:true }
+      name: WIN
+      eb.dns.createRecord: true
+      eb.dns.deleteRecord: true
+      vrops.customGroupName: ${env.deploymentName}
+      count: ${input.instances}
+      image: windows2022
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+          securityGroups:
+            - ${resource.SelectedSG.id}
+      serverType: ${input.serverType}
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
