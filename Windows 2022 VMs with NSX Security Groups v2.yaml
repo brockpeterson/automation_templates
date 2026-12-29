@@ -1,0 +1,311 @@
+formatVersion: 2
+inputs:
+  ServerType:
+    type: string
+    description: Type of server(s) to deploy
+    title: Server Type
+    oneOf:
+      - title: Application Server
+        const: bap-app-group
+      - title: Database Server
+        const: bap-db-group
+      - title: Web Server
+        const: bap-web-group
+    format: ''
+    default: bap-app-group
+  cpuCount:
+    type: integer
+    title: Number of vCPUs
+    description: Select the number of vCPUs required. More than 2 requires approval.
+    default: 2
+  memory:
+    type: integer
+    title: Memory (MB)
+    description: Amount of Memory (MB)
+    default: 4096
+  vms:
+    type: array
+    title: Virtual Machines
+    description: Add one row per VM (up to 10). With no rows, one VM is built and named after the deployment.
+    maxItems: 10
+    default: []
+    items:
+      type: object
+      properties:
+        displayName:
+          type: string
+          title: VM Display Name
+          maxLength: 80
+        fqdn:
+          type: string
+          title: VM FQDN
+          maxLength: 255
+  customizationSpec:
+    type: string
+    default: windows-mdgvlabs
+    title: Customization Spec
+    description: Customization Specification (sets Administrator password)
+outputs:
+  __deploymentOverview:
+    value: |
+      **BUILD SPECS**  
+      Deployment Name: ${env.deploymentName}  
+      VCFA Project: ${env.projectName}  
+      vCenter: ${join(resource.Windows_Server_1[*].account, ", ")}  
+      Number of VMs: ${length(input.vms) > 1 ? length(input.vms) : 1}  
+      Requested by: ${env.requestedBy}  
+      Customization Specification: ${input.customizationSpec}
+
+      **VMs**  
+      Name(s): ${length(input.vms) >= 1 ? join(map_by(input.vms, vm => vm.displayName), ", ") : env.deploymentName}    
+      FQDN(s): ${join(map_by(input.vms, vm => vm.fqdn), ", ")}    
+      IP address(es): ${join(resource.Windows_Server_1[*].address, ", ")}${length(input.vms) >= 2 ? ", " + join(resource.Windows_Server_2[*].address, ", ") : ""}${length(input.vms) >= 3 ? ", " + join(resource.Windows_Server_3[*].address, ", ") : ""}${length(input.vms) >= 4 ? ", " + join(resource.Windows_Server_4[*].address, ", ") : ""}${length(input.vms) >= 5 ? ", " + join(resource.Windows_Server_5[*].address, ", ") : ""}${length(input.vms) >= 6 ? ", " + join(resource.Windows_Server_6[*].address, ", ") : ""}${length(input.vms) >= 7 ? ", " + join(resource.Windows_Server_7[*].address, ", ") : ""}${length(input.vms) >= 8 ? ", " + join(resource.Windows_Server_8[*].address, ", ") : ""}${length(input.vms) >= 9 ? ", " + join(resource.Windows_Server_9[*].address, ", ") : ""}${length(input.vms) >= 10 ? ", " + join(resource.Windows_Server_10[*].address, ", ") : ""}  
+      vCPUs: ${input.cpuCount}  
+      Memory (MB): ${input.memory}   
+
+      **HOW TO CONNECT**   
+      RDP to IP/FQDN above and sign in as "Administrator" (password set by Customization Specification).  
+
+      **MISC**  
+      If you'd like additional Blueprints: https://github.com/brockpeterson/automation_templates
+resources:
+  Network_1:
+    type: Cloud.NSX.Network
+    metadata:
+      layoutPosition:
+        - 2
+        - 0
+    properties:
+      networkType: existing
+      constraints:
+        - tag: networkProfile:VMVendingMachine
+  Windows_Server_1:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 1
+        - 2
+    properties:
+      count: 1
+      name: '${length(input.vms) >= 1 ? input.vms[0].displayName : env.deploymentName}'
+      fqdn: '${length(input.vms) >= 1 ? input.vms[0].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_2:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 3
+        - 3
+    properties:
+      count: '${length(input.vms) >= 2 ? 1 : 0}'
+      name: '${length(input.vms) >= 2 ? input.vms[1].displayName : "unused-2"}'
+      fqdn: '${length(input.vms) >= 2 ? input.vms[1].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_3:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 3
+        - 1
+    properties:
+      count: '${length(input.vms) >= 3 ? 1 : 0}'
+      name: '${length(input.vms) >= 3 ? input.vms[2].displayName : "unused-3"}'
+      fqdn: '${length(input.vms) >= 3 ? input.vms[2].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_4:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 1
+        - 3
+    properties:
+      count: '${length(input.vms) >= 4 ? 1 : 0}'
+      name: '${length(input.vms) >= 4 ? input.vms[3].displayName : "unused-4"}'
+      fqdn: '${length(input.vms) >= 4 ? input.vms[3].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_5:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 1
+        - 1
+    properties:
+      count: '${length(input.vms) >= 5 ? 1 : 0}'
+      name: '${length(input.vms) >= 5 ? input.vms[4].displayName : "unused-5"}'
+      fqdn: '${length(input.vms) >= 5 ? input.vms[4].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_6:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 4
+        - 2
+    properties:
+      count: '${length(input.vms) >= 6 ? 1 : 0}'
+      name: '${length(input.vms) >= 6 ? input.vms[5].displayName : "unused-6"}'
+      fqdn: '${length(input.vms) >= 6 ? input.vms[5].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_7:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 0
+        - 2
+    properties:
+      count: '${length(input.vms) >= 7 ? 1 : 0}'
+      name: '${length(input.vms) >= 7 ? input.vms[6].displayName : "unused-7"}'
+      fqdn: '${length(input.vms) >= 7 ? input.vms[6].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_8:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 4
+        - 4
+    properties:
+      count: '${length(input.vms) >= 8 ? 1 : 0}'
+      name: '${length(input.vms) >= 8 ? input.vms[7].displayName : "unused-8"}'
+      fqdn: '${length(input.vms) >= 8 ? input.vms[7].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_9:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 4
+        - 0
+    properties:
+      count: '${length(input.vms) >= 9 ? 1 : 0}'
+      name: '${length(input.vms) >= 9 ? input.vms[8].displayName : "unused-9"}'
+      fqdn: '${length(input.vms) >= 9 ? input.vms[8].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
+  Windows_Server_10:
+    type: Cloud.vSphere.Machine
+    metadata:
+      layoutPosition:
+        - 0
+        - 4
+    properties:
+      count: '${length(input.vms) >= 10 ? 1 : 0}'
+      name: '${length(input.vms) >= 10 ? input.vms[9].displayName : "unused-10"}'
+      fqdn: '${length(input.vms) >= 10 ? input.vms[9].fqdn : ""}'
+      image: windows2022
+      folderName: BAP VMs
+      cpuCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memory}
+      customizationSpec: ${input.customizationSpec}
+      networks:
+        - network: ${resource.Network_1.id}
+          assignment: static
+      tags:
+        - key: vradeployment
+          value: ${env.deploymentName}
+        - key: bap-tier
+          value: ${input.ServerType}
